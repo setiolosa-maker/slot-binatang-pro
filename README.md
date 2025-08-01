@@ -1,0 +1,2 @@
+# slot-binatang-pro
+permainan
