@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slot Binatang PRO</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom, #1e1e1e, #333);
+      color: white;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    h1 { margin-top: 20px; }
+
+    #slot {
+      display: flex;
+      justify-content: center;
+      margin: 30px auto;
+      width: 80%;
+      max-width: 600px;
+    }
+    .reel {
+      background: #444;
+      border-radius: 10px;
+      margin: 0 5px;
+      flex: 1;
+      height: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 50px;
+      transition: transform 0.2s;
+    }
+    .win {
+      animation: blink 0.5s alternate infinite;
+    }
+    @keyframes blink {
+      from { background: #44aa44; }
+      to { background: #88ff88; }
+    }
+    #controls {
+      margin: 20px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 18px;
+      background: gold;
+      color: black;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+    #message {
+      margin-top: 20px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    #saldo {
+      font-size: 20px;
+      margin-top: 10px;
+    }
+    input[type="number"] {
+      padding: 5px;
+      font-size: 18px;
+      width: 80px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎰 Slot Binatang PRO</h1>
+  <div id="saldo">💰 Saldo: <span id="saldoValue">1000</span></div>
+  
+  <div id="controls">
+    Taruhan: <input type="number" id="bet" value="100" min="10" step="10">
+    <button id="spinBtn">SPIN</button>
+    <button id="autoSpinBtn">AUTO 10x</button>
+    <button id="turboSpinBtn">TURBO 10x</button>
+  </div>
+
+  <div id="slot">
+    <div class="reel">🐯</div>
+    <div class="reel">🐼</div>
+    <div class="reel">🦁</div>
+    <div class="reel">🐵</div>
+    <div class="reel">🐘</div>
+  </div>
+
+  <div id="message"></div>
+
+  <!-- Suara -->
+  <audio id="spinSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_3d3c50a3a4.mp3?filename=slot-machine-spin-111410.mp3"></audio>
+  <audio id="winSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_0dfe7cb62f.mp3?filename=slot-machine-win-111411.mp3"></audio>
+
+  <script>
+    const animals = ["🐯","🐼","🦁","🐵","🐘"];
+    const reels = document.querySelectorAll(".reel");
+    const message = document.getElementById("message");
+    const spinBtn = document.getElementById("spinBtn");
+    const autoSpinBtn = document.getElementById("autoSpinBtn");
+    const turboSpinBtn = document.getElementById("turboSpinBtn");
+    const saldoValue = document.getElementById("saldoValue");
+    const betInput = document.getElementById("bet");
+
+    const spinSound = document.getElementById("spinSound");
+    const winSound = document.getElementById("winSound");
+
+    let saldo = 1000;
+    let autoSpins = 0;
+    let turboMode = false;
+    let spinning = false;
+
+    function spin() {
+      if (spinning) return;
+      spinning = true;
+
+      let bet = parseInt(betInput.value);
+
+      if(bet <= 0 || bet > saldo) {
+        message.textContent = "❌ Taruhan tidak valid!";
+        spinning = false;
+        return;
+      }
+
+      saldo -= bet;
+      saldoValue.textContent = saldo;
+      message.textContent = "";
+
+      // Reset animasi kemenangan
+      reels.forEach(r => r.classList.remove("win"));
+
+      // Mainkan suara spin
+      spinSound.currentTime = 0;
+      spinSound.play();
+
+      let result = [];
+      reels.forEach((reel, i) => {
+        const randomAnimal = animals[Math.floor(Math.random()*animals.length)];
+        // Animasi sederhana
+        reel.style.transform = "translateY(-20px)";
+        setTimeout(() => {
+          reel.textContent = randomAnimal;
+          reel.style.transform = "translateY(0)";
+        }, i*(turboMode?50:200)); 
+        result.push(randomAnimal);
+      });
+
+      // Evaluasi hasil setelah animasi selesai
+      setTimeout(() => {
+        let reward = 0;
+        // Jackpot: semua sama
+        if(result.every(val => val === result[0])) {
+          reward = bet * 10;
+          message.textContent = "🎉 JACKPOT! Menang " + reward;
+          saldo += reward;
+          winSound.play();
+          reels.forEach(r => r.classList.add("win"));
+        } 
+        // 3 atau 4 sama: menang kecil
+        else {
+          let counts = {};
+          result.forEach(r => counts[r] = (counts[r]||0)+1);
+          let maxCount = Math.max(...Object.values(counts));
+          if(maxCount >= 3) {
+            reward = bet * maxCount; 
+            message.textContent = "✨ Kombinasi " + maxCount + "! Menang " + reward;
+            saldo += reward;
+            winSound.play();
+            // Tandai reel pemenang
+            result.forEach((r,i) => { if(counts[r]===maxCount) reels[i].classList.add("win") });
+          } else {
+            message.textContent = "😢 Coba Lagi!";
+          }
+        }
+
+        saldoValue.textContent = saldo;
+        spinning = false;
+
+        if(saldo <= 0) {
+          message.textContent = "💀 Saldo Habis! Game Over!";
+          spinBtn.disabled = true;
+          autoSpinBtn.disabled = true;
+          turboSpinBtn.disabled = true;
+          return;
+        }
+
+        // Auto spin
+        if(autoSpins > 0) {
+          autoSpins--;
+          setTimeout(spin, turboMode?200:800);
+        }
+      }, reels.length*(turboMode?50:200) + 200);
+    }
+
+    spinBtn.addEventListener("click", () => { autoSpins=0; turboMode=false; spin(); });
+    autoSpinBtn.addEventListener("click", () => { autoSpins=10; turboMode=false; spin(); });
+    turboSpinBtn.addEventListener("click", () => { autoSpins=10; turboMode=true; spin(); });
+  </script>
+</body>
+</html>
